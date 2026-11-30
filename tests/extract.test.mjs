@@ -34,7 +34,15 @@ test('selection rejects invented IDs and malformed output', () => {
   const c = load();
   assert.equal(c.validateSelection('["12"]', ['12']).has('12'), true);
   assert.throws(() => c.validateSelection('["99"]', ['12']));
-  assert.throws(() => c.validateSelection('```json\n[]\n```', ['12']));
+  assert.throws(() => c.validateSelection('```json\n["99"]\n```', ['12']));
+  assert.throws(() => c.validateSelection('no matches', ['12']), /not readable/);
+  assert.throws(() => c.validateSelection('["12"', ['12']), /not readable/);
+  assert.throws(() => c.validateSelection('{"id":"12"}', ['12']), /Invalid matching response/);
+});
+test('selection accepts an ID list wrapped in a code fence or prose', () => {
+  const c = load();
+  assert.equal(c.validateSelection('```json\n[]\n```', ['12']).size, 0);
+  assert.deepEqual([...c.validateSelection('Matches:\n```json\n["12"]\n```', ['12'])], ['12']);
 });
 test('search page parses summaries and pagination total', async () => {
   const c = load(async url => {
