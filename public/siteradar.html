@@ -181,6 +181,16 @@
       </div>
       <div class="status" id="detailStatus" role="status"></div>
       <div class="stats" id="detailStats"></div>
+      <div class="row" style="margin-top:.65rem;">
+        <select id="sortSelect" style="width:auto; padding:.32rem .65rem; font-size:.78rem;">
+          <option value="price_asc">Pris: laveste først</option>
+          <option value="price_desc">Pris: højeste først</option>
+        </select>
+        <label class="row" style="cursor:pointer; margin:0;">
+          <input id="showAllToggle" type="checkbox" style="width:auto;" />
+          <span style="color:var(--muted); font-size:.8rem;">Vis alle (ignorer pris/model-filter)</span>
+        </label>
+      </div>
       <div class="listing-list" id="productList"></div>
     </section>
   </main>

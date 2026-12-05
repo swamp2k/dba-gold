@@ -2,6 +2,8 @@ let blueprints = [];
 let radars = [];
 let selectedId = null;
 let selectedData = null;
+let sortOrder = 'price_asc';
+let showAllUnfiltered = false;
 
 const $ = id => document.getElementById(id);
 const headers = { 'Content-Type': 'application/json' };
@@ -189,18 +191,22 @@ async function loadRadars() {
   });
 }
 
-async function selectRadar(id) {
-  selectedId = id;
-  await loadRadars();
-  $('detailCard').hidden = false;
-  selectedData = await api(`/api/itemwatch/${encodeURIComponent(id)}`);
+function renderSelectedDetail() {
+  if (!selectedData) return;
   const { watch, state } = selectedData;
   $('detailName').textContent = watch.name;
   $('detailMeta').textContent = `Modeller: ${watch.modelFilter || 'alle'} · Søgeord: ${watch.query || 'ingen'} · Maks: ${watch.maxPrice == null ? 'ingen' : fmtPrice(watch.maxPrice)} · Lokation: ${watch.locationFilter || 'alle'}`;
-  const products = Object.values(state?.products || {});
-  $('detailStats').innerHTML = `<span class="pill">${products.length} matchende annoncer</span>`;
-  $('productList').innerHTML = products.length
-    ? products.sort((a, b) => a.price - b.price).map(p => `
+  const allProducts = Object.values(state?.products || {});
+  const modelTerms = (watch.modelFilter || '').split(/[|,]/).map(s => s.trim().toLowerCase()).filter(Boolean);
+  const filtered = showAllUnfiltered ? allProducts : allProducts.filter(p => {
+    if (watch.maxPrice != null && p.price > watch.maxPrice) return false;
+    if (modelTerms.length && !modelTerms.some(t => (p.name || '').toLowerCase().includes(t))) return false;
+    return true;
+  });
+  const sorted = [...filtered].sort((a, b) => sortOrder === 'price_desc' ? b.price - a.price : a.price - b.price);
+  $('detailStats').innerHTML = `<span class="pill">${sorted.length} vist${sorted.length === 1 ? '' : 'e'} af ${allProducts.length} hentede</span>`;
+  $('productList').innerHTML = sorted.length
+    ? sorted.map(p => `
       <article class="listing deal">
         <div class="listing-top">
           <div class="listing-title">
@@ -210,8 +216,26 @@ async function selectRadar(id) {
           <div class="price">${esc(fmtPrice(p.price))}</div>
         </div>
       </article>`).join('')
-    : '<div class="empty">Ingen matchende annoncer endnu — tryk "Kør nu".</div>';
+    : '<div class="empty">Ingen annoncer matcher — prøv "Vis alle" eller tryk "Kør nu".</div>';
 }
+
+async function selectRadar(id) {
+  selectedId = id;
+  await loadRadars();
+  $('detailCard').hidden = false;
+  selectedData = await api(`/api/itemwatch/${encodeURIComponent(id)}`);
+  renderSelectedDetail();
+}
+
+$('sortSelect').addEventListener('change', () => {
+  sortOrder = $('sortSelect').value;
+  renderSelectedDetail();
+});
+
+$('showAllToggle').addEventListener('change', () => {
+  showAllUnfiltered = $('showAllToggle').checked;
+  renderSelectedDetail();
+});
 
 $('runBtn').addEventListener('click', async () => {
   if (!selectedId) return;
