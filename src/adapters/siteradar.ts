@@ -43,7 +43,8 @@ export interface SiteRadarCandidate extends AdapterListing {
 }
 
 const MAX_HTML_SAMPLE = 28_000;
-const MAX_DETAIL_FETCHES = 25;
+const MAX_DETAIL_FETCHES = 80;
+const DETAIL_BATCH_SIZE = 5;
 
 type BrowserEnv = Env & { BROWSER?: BrowserBinding };
 
@@ -202,14 +203,14 @@ Return ONLY valid JSON matching the requested shape.`,
 export function extractDkkPriceFromText(text: string): number | null {
   if (!text) return null;
   const patterns = [
-    /(?:pris|prisen er|sælges for|kun|bud modtages)\s*[:=-]?\s*(\d{1,2}[.,]?\d{3}|\d{3,4})\s*(?:kr\.?|dkk|\.-)?/gi,
-    /(\d{1,2}[.,]?\d{3}|\d{3,4})\s*(?:kr\.?|dkk|\.-)/gi,
+    /(?:pris|prisen er|sælges for|kun|bud modtages)\s*[:=-]?\s*(\d{1,2}[.,]?\d{3}|\d{2,4})\s*(?:kr\.?|dkk|\.-)?/gi,
+    /(\d{1,2}[.,]?\d{3}|\d{2,4})\s*(?:kr\.?|dkk|\.-)/gi,
   ];
   for (const pat of patterns) {
     for (const m of text.matchAll(pat)) {
       const cleaned = m[1].replace(/\./g, "").replace(/,/g, "");
       const num = Number(cleaned);
-      if (Number.isFinite(num) && num >= 100 && num <= 100000 && ![1911, 2024, 2025, 2026].includes(num)) {
+      if (Number.isFinite(num) && num >= 50 && num <= 100000 && ![1911, 2024, 2025, 2026].includes(num)) {
         return Math.round(num);
       }
     }
@@ -328,57 +329,64 @@ export async function scrapeWithBlueprint(
     .filter(Boolean);
   const freeQuery = (watch.query ?? "").trim().toLocaleLowerCase("da-DK");
 
-  for (const entry of candidateUrls) {
-    let title = entry.label || entry.url;
-    let body = "";
-    let price: number | null = extractDkkPriceFromText(entry.label);
-    let location: string | null = null;
-    let seller: string | null = null;
-    let postType = "Salg";
-    let imageUrl: string | null = null;
+  for (let offset = 0; offset < candidateUrls.length; offset += DETAIL_BATCH_SIZE) {
+    const batch = candidateUrls.slice(offset, offset + DETAIL_BATCH_SIZE);
+    const batchResults = await Promise.all(batch.map(async entry => {
+      let title = entry.label || entry.url;
+      let body = "";
+      let price: number | null = extractDkkPriceFromText(entry.label);
+      let location: string | null = null;
+      let seller: string | null = null;
+      let postType = "Salg";
+      let imageUrl: string | null = null;
 
-    if (blueprint.detailFetch) {
-      try {
-        const detailHtml = await fetchPageHtml(entry.url, env, Boolean(blueprint.requiresJs));
-        const parsed = parseDetailFields(detailHtml, blueprint.baseUrl);
-        title = parsed.title || title;
-        body = parsed.body;
-        price = parsed.price ?? price;
-        location = parsed.location;
-        seller = parsed.seller;
-        postType = parsed.postType;
-        imageUrl = parsed.imageUrl;
-      } catch {
-        // fallback to list label if detail fetch fails
+      if (blueprint.detailFetch) {
+        try {
+          const detailHtml = await fetchPageHtml(entry.url, env, Boolean(blueprint.requiresJs));
+          const parsed = parseDetailFields(detailHtml, blueprint.baseUrl);
+          title = parsed.title || title;
+          body = parsed.body;
+          price = parsed.price ?? price;
+          location = parsed.location;
+          seller = parsed.seller;
+          postType = parsed.postType;
+          imageUrl = parsed.imageUrl;
+        } catch {
+          // fallback to list label if detail fetch fails
+        }
       }
+
+      if (watch.onlySalg !== false && postType.toLocaleLowerCase("da-DK") === "køb") return null;
+      if (blueprint.excludeTypes?.some(ex => postType.toLocaleLowerCase("da-DK") === ex.toLocaleLowerCase("da-DK"))) return null;
+      if (price === null || price <= 0) return null;
+      if (watch.maxPrice !== null && price > watch.maxPrice) return null;
+
+      const haystack = `${title} ${body}`.toLocaleLowerCase("da-DK");
+      if (modelTerms.length > 0 && !modelTerms.some(t => haystack.includes(t))) return null;
+      if (freeQuery && !haystack.includes(freeQuery) && !(location ?? "").toLocaleLowerCase("da-DK").includes(freeQuery)) return null;
+
+      const locHaystack = `${location ?? ""} ${body}`.toLocaleLowerCase("da-DK");
+      if (locTerms.length > 0 && !locTerms.some(t => locHaystack.includes(t))) return null;
+
+      return {
+        id: hashListingId(`${new URL(entry.url).hostname}|${entry.url}`),
+        name: title.slice(0, 180),
+        price,
+        originalPrice: null,
+        currency: "DKK",
+        condition: "used" as Condition,
+        url: entry.url,
+        location,
+        seller,
+        postType,
+        imageUrl,
+        bodySnippet: body.slice(0, 260),
+      } satisfies SiteRadarCandidate;
+    }));
+
+    for (const item of batchResults) {
+      if (item) results.push(item);
     }
-
-    if (watch.onlySalg !== false && postType.toLocaleLowerCase("da-DK") === "køb") continue;
-    if (blueprint.excludeTypes?.some(ex => postType.toLocaleLowerCase("da-DK") === ex.toLocaleLowerCase("da-DK"))) continue;
-    if (price === null || price <= 0) continue;
-    if (watch.maxPrice !== null && price > watch.maxPrice) continue;
-
-    const haystack = `${title} ${body}`.toLocaleLowerCase("da-DK");
-    if (modelTerms.length > 0 && !modelTerms.some(t => haystack.includes(t))) continue;
-    if (freeQuery && !haystack.includes(freeQuery) && !(location ?? "").toLocaleLowerCase("da-DK").includes(freeQuery)) continue;
-
-    const locHaystack = `${location ?? ""} ${body}`.toLocaleLowerCase("da-DK");
-    if (locTerms.length > 0 && !locTerms.some(t => locHaystack.includes(t))) continue;
-
-    results.push({
-      id: hashListingId(`${new URL(entry.url).hostname}|${entry.url}`),
-      name: title.slice(0, 180),
-      price,
-      originalPrice: null,
-      currency: "DKK",
-      condition: "used" as Condition,
-      url: entry.url,
-      location,
-      seller,
-      postType,
-      imageUrl,
-      bodySnippet: body.slice(0, 260),
-    });
   }
 
   return results;
