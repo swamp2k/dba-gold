@@ -150,18 +150,39 @@ async function loadRadars() {
   $('radarList').innerHTML = radars.length
     ? radars.map(w => {
       const count = Object.keys(w.lastDeals || {}).length;
+      const modeLabel = w.interval === 'manual' ? 'Manuel' : (w.interval === 'weekly' ? 'Ugentlig' : 'Daglig');
       return `
         <article class="profile ${w.id === selectedId ? 'selected' : ''}" data-radar-id="${esc(w.id)}">
           <div class="profile-head">
             <div class="profile-name">${esc(w.name)}</div>
+            <button type="button" class="btn small" data-run-radar="${esc(w.id)}">Kør nu</button>
           </div>
-          <div class="profile-meta">${esc(w.modelFilter || 'Alle modeller')} · Maks ${w.maxPrice == null ? 'ingen' : fmtPrice(w.maxPrice)}</div>
+          <div class="profile-meta">${esc(modeLabel)} · ${esc(w.modelFilter || 'Alle modeller')} · Maks ${w.maxPrice == null ? 'ingen' : fmtPrice(w.maxPrice)}</div>
           <div class="profile-meta">Senest: ${esc(fmtDate(w.lastRun))}</div>
           ${w.lastError ? `<div class="profile-meta" style="color:var(--red)">${esc(w.lastError)}</div>` : ''}
           <div class="stats"><span class="pill drop">${count} fund ved kørsel</span></div>
         </article>`;
     }).join('')
     : '<div class="empty">Ingen Site Radarer endnu.</div>';
+
+  document.querySelectorAll('[data-run-radar]').forEach(btn => {
+    btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      const id = btn.dataset.runRadar;
+      btn.disabled = true;
+      btn.textContent = 'Scanner…';
+      try {
+        await api(`/api/itemwatch/${encodeURIComponent(id)}/run`, { method: 'POST', body: '{}' });
+        await loadRadars();
+        if (selectedId === id) await selectRadar(id);
+      } catch (err) {
+        setStatus($('watchStatus'), err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kør nu';
+      }
+    });
+  });
 
   document.querySelectorAll('[data-radar-id]').forEach(el => {
     el.addEventListener('click', () => selectRadar(el.dataset.radarId));

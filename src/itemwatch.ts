@@ -316,6 +316,7 @@ export async function doItemWatches(env: Env): Promise<void> {
 
   for (const watch of watches) {
     if (!watch.enabled) continue;
+    if (watch.interval === ("manual" as string)) continue;
     const intervalMs = INTERVAL_MS[watch.interval] ?? INTERVAL_MS.daily;
     if (watch.lastRun && now - watch.lastRun < intervalMs) continue;
     if (watch.preferredHour !== null && new Date(now).getUTCHours() !== watch.preferredHour) continue;

@@ -18,7 +18,7 @@ export interface HistoryEntry {
   result: string;
 }
 
-export type WatchInterval = "daily" | "weekly";
+export type WatchInterval = "daily" | "weekly" | "manual";
 export type WatchChange = "new" | "returned" | "price_drop" | "price_increase" | "unchanged" | "removed";
 export type WatchUserStatus = "unreviewed" | "interesting" | "contacted" | "dismissed";
 
@@ -324,5 +324,7 @@ export function normalizeModel(model: string | undefined): string {
 }
 
 export function normalizeInterval(interval: WatchInterval | undefined): WatchInterval {
-  return interval === "weekly" ? "weekly" : "daily";
+  if (interval === "weekly") return "weekly";
+  if (interval === "manual") return "manual";
+  return "daily";
 }

@@ -43,8 +43,8 @@ export interface SiteRadarCandidate extends AdapterListing {
 }
 
 const MAX_HTML_SAMPLE = 28_000;
-const MAX_DETAIL_FETCHES = 80;
-const DETAIL_BATCH_SIZE = 5;
+const MAX_DETAIL_FETCHES = 200;
+const DETAIL_BATCH_SIZE = 6;
 
 type BrowserEnv = Env & { BROWSER?: BrowserBinding };
 
@@ -277,9 +277,10 @@ export async function scrapeWithBlueprint(
   blueprint: SiteBlueprint,
   watch: SiteRadarProfile,
   env: Env,
+  maxFetches = MAX_DETAIL_FETCHES,
 ): Promise<SiteRadarCandidate[]> {
   const pagesToFetch: string[] = [blueprint.baseUrl];
-  const maxPages = Math.min(blueprint.maxPages ?? 3, 4);
+  const maxPages = Math.min(blueprint.maxPages ?? 3, 6);
   if (blueprint.paginationPattern && maxPages > 1) {
     for (let p = 2; p <= maxPages; p++) {
       pagesToFetch.push(
@@ -292,6 +293,7 @@ export async function scrapeWithBlueprint(
 
   const candidateUrls: { url: string; label: string }[] = [];
   const seenUrls = new Set<string>();
+  const effectiveMaxFetches = Math.max(1, Math.min(maxFetches, 250));
 
   for (const pageUrl of pagesToFetch) {
     try {
@@ -310,12 +312,12 @@ export async function scrapeWithBlueprint(
         seenUrls.add(absUrl);
         const label = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
         candidateUrls.push({ url: absUrl, label });
-        if (candidateUrls.length >= MAX_DETAIL_FETCHES) break;
+        if (candidateUrls.length >= effectiveMaxFetches) break;
       }
     } catch (err) {
       console.error(JSON.stringify({ event: "siteradar_list_failed", pageUrl, error: errorMessage(err) }));
     }
-    if (candidateUrls.length >= MAX_DETAIL_FETCHES) break;
+    if (candidateUrls.length >= effectiveMaxFetches) break;
   }
 
   const results: SiteRadarCandidate[] = [];
@@ -401,5 +403,6 @@ export async function runSiteRadarWatch(watch: SiteRadarProfile, env: Env): Prom
   if (!blueprint) {
     throw new Error("Site-blueprint blev ikke fundet. Kør Fase 1 (Site Discovery) igen.");
   }
-  return scrapeWithBlueprint(blueprint, effective, env);
+  const scanLimit = effective.interval === ("manual" as string) ? 200 : MAX_DETAIL_FETCHES;
+  return scrapeWithBlueprint(blueprint, effective, env, scanLimit);
 }
