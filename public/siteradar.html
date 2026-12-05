@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Site Radar</title>
+  <link rel="stylesheet" href="/nav.css" />
+  <link rel="stylesheet" href="/watchlist.css" />
+  <script src="/siteradar.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">DBA <span>Gold</span></div>
+    <div class="tagline">2-faset side-analyse med Haiku + målrettet radar</div>
+    <nav class="app-nav">
+      <a href="/smart.html">DBA Smart</a>
+      <a href="/manual.html">DBA</a>
+      <a href="/watchlist.html">DBA Monitor</a>
+      <a href="/itemwatch.html">Watch</a>
+      <a href="/webwatch.html">Web Watch</a>
+      <a href="/siteradar.html" class="active">Site Radar</a>
+    </nav>
+    <a class="app-logout" href="/cdn-cgi/access/logout">Log ud</a>
+  </header>
+
+  <main>
+    <section class="card create-card">
+      <h1 class="section-title">Fase 1: Undersøg og gem side</h1>
+      <form id="discoverForm">
+        <div class="grid">
+          <div>
+            <label for="siteUrl">Side-URL</label>
+            <input id="siteUrl" type="url" required placeholder="https://airsoft-salg.dk/" />
+          </div>
+          <div>
+            <label for="siteName">Sidens navn (valgfri)</label>
+            <input id="siteName" placeholder="Airsoft-Salg.dk" maxlength="80" />
+          </div>
+          <div class="row">
+            <button class="btn" id="discoverBtn" type="submit">🔍 Analysér struktur med Haiku</button>
+          </div>
+          <div class="status" id="discoverStatus" role="status"></div>
+        </div>
+      </form>
+      <p class="hint">
+        Fase 1: Haiku gennemgår sidens struktur og første opslag og gemmer et genbrugeligt site-blueprint. Derefter kan du oprette radar-søgninger med model-chips, maks-pris og lokation i Fase 2.
+      </p>
+
+      <div style="margin-top:1rem;">
+        <h2 class="section-title">Gemte sider (Blueprints)</h2>
+        <div class="profile-list" id="blueprintList"></div>
+      </div>
+    </section>
+
+    <section class="card profiles-card">
+      <h2 class="section-title">Fase 2: Opret radar-jagt</h2>
+      <form id="watchForm">
+        <div class="grid">
+          <div>
+            <label for="blueprintSelect">Vælg gemt side</label>
+            <select id="blueprintSelect" required></select>
+          </div>
+          <div>
+            <label for="watchName">Radar-navn</label>
+            <input id="watchName" required placeholder="M4A1 / SCAR / G36C under 750 kr." maxlength="100" />
+          </div>
+          <div>
+            <label for="modelFilter">Hurtig-modeller (valgfri)</label>
+            <div class="row" id="modelChips" style="margin-bottom:.45rem;">
+              <button type="button" class="status-btn" data-terms="m4|m4a1|m15|mk18|ar15">M4 / M4A1</button>
+              <button type="button" class="status-btn" data-terms="hk416|416">HK416</button>
+              <button type="button" class="status-btn" data-terms="scar">FN SCAR</button>
+              <button type="button" class="status-btn" data-terms="g36|g36c">G36C</button>
+              <button type="button" class="status-btn" data-terms="ak47|ak-47|ak74|aks">AK</button>
+            </div>
+            <input id="modelFilter" placeholder="fx m4|m4a1|scar|g36c" />
+          </div>
+          <div>
+            <label for="queryText">Søgeord / fritekst (valgfri)</label>
+            <input id="queryText" placeholder="fx full metal, fjeder, specna" />
+          </div>
+          <div class="grid two">
+            <div>
+              <label for="maxPrice">Maks. pris (kr.)</label>
+              <input id="maxPrice" type="number" min="0" step="50" value="750" />
+            </div>
+            <div>
+              <label for="locationFilter">Lokation / fragt (valgfri)</label>
+              <input id="locationFilter" placeholder="fx aarhus|brabrand|gls" />
+            </div>
+          </div>
+          <div class="grid two">
+            <div>
+              <label for="interval">Kørsel</label>
+              <select id="interval">
+                <option value="daily">Dagligt</option>
+                <option value="weekly">Ugentligt</option>
+              </select>
+            </div>
+            <div>
+              <label for="preferredHour">Tidspunkt (UTC)</label>
+              <select id="preferredHour"></select>
+            </div>
+          </div>
+          <label class="row" style="cursor:pointer;">
+            <input id="onlySalg" type="checkbox" checked style="width:auto;" />
+            <span style="color:var(--muted); font-size:.82rem;">Kun "Salg" (skjul Køb-opslag)</span>
+          </label>
+          <div class="row">
+            <button class="btn" id="createWatchBtn" type="submit">Opret Site Radar</button>
+          </div>
+          <div class="status" id="watchStatus" role="status"></div>
+        </div>
+      </form>
+
+      <div style="margin-top:1.25rem;">
+        <div class="row profiles-heading">
+          <h2 class="section-title">Aktive radarer</h2>
+          <button class="btn secondary small" id="refreshBtn" type="button">Opdater</button>
+        </div>
+        <div class="profile-list" id="radarList"></div>
+      </div>
+    </section>
+
+    <section class="card" id="detailCard" hidden>
+      <div class="detail-head">
+        <div class="detail-title">
+          <h2 id="detailName"></h2>
+          <div id="detailMeta"></div>
+        </div>
+        <button class="btn small" id="runBtn" type="button">Kør nu</button>
+        <button class="btn danger small" id="deleteBtn" type="button">Slet</button>
+      </div>
+      <div class="status" id="detailStatus" role="status"></div>
+      <div class="stats" id="detailStats"></div>
+      <div class="listing-list" id="productList"></div>
+    </section>
+  </main>
+</body>
+</html>

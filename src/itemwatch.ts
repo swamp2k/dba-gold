@@ -1,4 +1,5 @@
 import { scrape as scrapeMaxgaming } from "./adapters/maxgaming";
+import { runSiteRadarWatch, SiteRadarProfile } from "./adapters/siteradar";
 import { AdapterListing } from "./adapters/types";
 import { scrape as scrapeWebwatch } from "./adapters/webwatch";
 import {
@@ -31,6 +32,9 @@ async function runAdapter(env: Env, watch: ItemWatch): Promise<AdapterListing[]>
   if (watch.adapter === "webwatch") {
     if (!watch.criteria) throw new Error("Denne overvågning mangler kriterier.");
     return scrapeWebwatch(watch.criteria, env);
+  }
+  if (watch.adapter === "siteradar") {
+    return runSiteRadarWatch(watch as SiteRadarProfile, env);
   }
   throw new Error(`Unknown adapter: ${watch.adapter}`);
 }
@@ -143,6 +147,26 @@ function normalizeItemWatchInput(body: ItemWatchInput, existing?: ItemWatch): {
   if (effectiveAdapter === "maxgaming" && !effectiveUrl) return { error: "url is required for the MaxGaming adapter" };
   if (effectiveAdapter === "webwatch" && !effectiveCriteria) return { error: "criteria is required for the Web Watch adapter" };
 
+  if (body.blueprintId !== undefined) {
+    patch.blueprintId = body.blueprintId ? String(body.blueprintId).trim().slice(0, 100) : null;
+  }
+  if (body.query !== undefined) {
+    patch.query = body.query ? String(body.query).trim().slice(0, 200) : null;
+  }
+  if (body.modelFilter !== undefined) {
+    patch.modelFilter = body.modelFilter ? String(body.modelFilter).trim().slice(0, 200) : null;
+  }
+  if (body.locationFilter !== undefined) {
+    patch.locationFilter = body.locationFilter ? String(body.locationFilter).trim().slice(0, 200) : null;
+  }
+  if (body.onlySalg !== undefined) {
+    patch.onlySalg = Boolean(body.onlySalg);
+  }
+  if (effectiveAdapter === "siteradar") {
+    const effectiveBlueprint = patch.blueprintId !== undefined ? patch.blueprintId : existing?.blueprintId ?? null;
+    if (!effectiveBlueprint) return { error: "blueprintId is required for siteradar" };
+  }
+
   if (body.keyword !== undefined) {
     const keyword = (body.keyword ?? "").trim();
     patch.keyword = keyword ? keyword.slice(0, 100) : null;
@@ -203,6 +227,11 @@ async function createItemWatch(request: Request, env: Env): Promise<Response> {
     preferredHour: patch.preferredHour ?? null,
     enabled: body.enabled !== false,
     createdAt: Date.now(),
+    blueprintId: patch.blueprintId ?? null,
+    query: patch.query ?? null,
+    modelFilter: patch.modelFilter ?? null,
+    locationFilter: patch.locationFilter ?? null,
+    onlySalg: patch.onlySalg ?? true,
   };
   const watches = await getItemWatches(env);
   watches.push(watch);

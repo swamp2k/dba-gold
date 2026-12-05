@@ -1,4 +1,5 @@
 import { createRecurringSearch, doRecurring, handleAnalyze, handleExport } from "./analyze";
+import { discoverSiteBlueprint, SiteBlueprint } from "./adapters/siteradar";
 import { handleExtract } from "./extract";
 import { doItemWatches, routeItemWatches } from "./itemwatch";
 import {
@@ -213,6 +214,29 @@ export default {
       if (pathname === "/api/export" && request.method === "POST") return handleExport(request);
       if (pathname === "/api/extract" && request.method === "POST") return handleExtract(request, env);
       if (pathname === "/api/history" && request.method === "GET") return json(await getHistory(env));
+      if (pathname === "/api/siteradar/blueprints" && request.method === "GET") {
+        const list = (await env.DBA_GOLD_DATA.get<SiteBlueprint[]>("siteradar:blueprints", "json")) ?? [];
+        return json(list);
+      }
+      if (pathname === "/api/siteradar/discover" && request.method === "POST") {
+        const body = await readJson<{ url?: string; name?: string }>(request);
+        if (!body?.url || typeof body.url !== "string") return json({ error: "url er påkrævet" }, 400);
+        try {
+          const bp = await discoverSiteBlueprint(body.url, body.name ?? "", env);
+          const list = (await env.DBA_GOLD_DATA.get<SiteBlueprint[]>("siteradar:blueprints", "json")) ?? [];
+          const next = [bp, ...list.filter(item => item.baseUrl !== bp.baseUrl)].slice(0, 25);
+          await env.DBA_GOLD_DATA.put("siteradar:blueprints", JSON.stringify(next));
+          return json(bp, 201);
+        } catch (err) {
+          return json({ error: err instanceof Error ? err.message : String(err) }, 502);
+        }
+      }
+      if (pathname.startsWith("/api/siteradar/blueprints/") && request.method === "DELETE") {
+        const bpId = pathname.split("/").pop()!;
+        const list = (await env.DBA_GOLD_DATA.get<SiteBlueprint[]>("siteradar:blueprints", "json")) ?? [];
+        await env.DBA_GOLD_DATA.put("siteradar:blueprints", JSON.stringify(list.filter(item => item.id !== bpId)));
+        return json({ ok: true });
+      }
       if (pathname.startsWith("/api/watchlists")) return routeWatchlists(request, env, pathname);
       if (pathname.startsWith("/api/itemwatch")) return routeItemWatches(request, env, pathname);
       if (pathname === "/api/recurring" && request.method === "GET") return json(await getRecurring(env));
@@ -255,4 +279,3 @@ export default {
     ctx.waitUntil(Promise.all([doRecurring(env), doWatchProfiles(env), doItemWatches(env)]).then(() => undefined));
   },
 };
-

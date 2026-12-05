@@ -94,7 +94,7 @@ export interface WatchProfileInput {
   enabled?: boolean;
 }
 
-export type ItemWatchAdapterName = "maxgaming" | "webwatch";
+export type ItemWatchAdapterName = "maxgaming" | "webwatch" | "siteradar";
 
 export interface ItemWatch {
   id: string;
@@ -112,6 +112,11 @@ export interface ItemWatch {
   lastRun?: number;
   lastError?: string;
   lastDeals?: ItemWatchDeal[];
+  blueprintId?: string | null;
+  query?: string | null;
+  modelFilter?: string | null;
+  locationFilter?: string | null;
+  onlySalg?: boolean;
 }
 
 export interface ItemWatchInput {
@@ -125,6 +130,11 @@ export interface ItemWatchInput {
   interval?: WatchInterval;
   preferredHour?: number | string | null;
   enabled?: boolean;
+  blueprintId?: string | null;
+  query?: string | null;
+  modelFilter?: string | null;
+  locationFilter?: string | null;
+  onlySalg?: boolean;
 }
 
 export interface PricePoint {
@@ -166,7 +176,7 @@ export const ITEM_WATCH_KEY = "itemwatch:items";
 export const ITEM_WATCH_STATE_PREFIX = "itemwatch:state:";
 export const ITEM_WATCH_HISTORY_MS = 90 * 24 * 60 * 60 * 1000;
 export const ITEM_WATCH_NEAR_LOW_MARGIN = 0.05;
-export const ITEM_WATCH_ADAPTERS = new Set<ItemWatchAdapterName>(["maxgaming", "webwatch"]);
+export const ITEM_WATCH_ADAPTERS = new Set<ItemWatchAdapterName>(["maxgaming", "webwatch", "siteradar"]);
 
 export const ALLOWED_MODELS = new Set(["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"]);
 export const DEFAULT_MODEL = "claude-haiku-4-5-20251001";

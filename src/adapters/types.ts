@@ -10,7 +10,7 @@ export interface AdapterListing {
   url: string;
 }
 
-export type AdapterName = "maxgaming" | "proshop";
+export type AdapterName = "maxgaming" | "proshop" | "siteradar";
 
 export interface Adapter {
   name: AdapterName;
